@@ -6,6 +6,8 @@ Review CSV changes in pull requests and check the projected order-to-shipment jo
 
 [Use this template](https://github.com/YHQT-code/csv-review-starter/generate) · [Workflow](.github/workflows/review-csv.yml)
 
+See the hosted results before creating a repository. [Passing example](https://github.com/YHQT-code/csv-review-starter/actions/runs/46776682384) · [Pull request with a failed check](https://github.com/YHQT-code/csv-review-starter/pull/1)
+
 ## Try it on GitHub
 
 1. Create a repository from the template. In your copy, open **Actions → CSV review → Run workflow**. Select `normal` and run it.

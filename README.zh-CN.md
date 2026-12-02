@@ -6,6 +6,8 @@
 
 [使用此模板](https://github.com/YHQT-code/csv-review-starter/generate) · [工作流](.github/workflows/review-csv.yml)
 
+创建仓库前可以直接查看托管运行结果。[通过的样例](https://github.com/YHQT-code/csv-review-starter/actions/runs/46776682384) · [被拦截的样例 PR](https://github.com/YHQT-code/csv-review-starter/pull/1)
+
 ## 在 GitHub 上试用
 
 1. 用模板创建仓库。在新仓库打开 **Actions → CSV review → Run workflow**，选择 `normal` 并运行。
