@@ -1,0 +1,92 @@
+name: CSV review
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Which shipment sample to review
+        type: choice
+        default: normal
+        options:
+          - normal
+          - demonstrate-failure
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: CSV review
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare orders with baseline
+        id: compare
+        uses: YHQT-code/hanziva-labs@ca0f1ba304d5c634ad63dec9a158e75c34b4bad4 # csv-compare-v0.3.0
+        with:
+          before: data/orders-baseline.csv
+          after: data/orders.csv
+          key: order_id
+
+      - name: Audit the orders-to-shipments join
+        id: join
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: YHQT-code/hanziva-labs/datakit/join@b51d9d551c2b1854debc9bf8e70e577c861678ca # csv-join-audit-v0.2.0
+        with:
+          left: data/orders.csv
+          right: >-
+            ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'demonstrate-failure'
+              && 'examples/shipments-missing-match.csv' || 'data/shipments.csv' }}
+          key-pairs: '[{"left":"order_id","right":"order_ref"}]'
+          fail-on-many-to-many: 'true'
+          max-inner-rows: '5000'
+          fail-on-unmatched-left: 'true'
+
+      - name: Write the review summary
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          ADDED: ${{ steps.compare.outputs.added }}
+          REMOVED: ${{ steps.compare.outputs.removed }}
+          MODIFIED: ${{ steps.compare.outputs.modified }}
+          UNCHANGED: ${{ steps.compare.outputs.unchanged }}
+          INNER_ROWS: ${{ steps.join.outputs['inner-rows'] }}
+          LEFT_ROWS: ${{ steps.join.outputs['left-rows'] }}
+          RIGHT_ROWS: ${{ steps.join.outputs['right-rows'] }}
+          FULL_ROWS: ${{ steps.join.outputs['full-rows'] }}
+          MANY_TO_MANY_KEYS: ${{ steps.join.outputs['many-to-many-keys'] }}
+          LEFT_UNMATCHED: ${{ steps.join.outputs['left-unmatched-rows'] }}
+          RIGHT_UNMATCHED: ${{ steps.join.outputs['right-unmatched-rows'] }}
+          POLICY_PASSED: ${{ steps.join.outputs['policy-passed'] }}
+        run: |
+          {
+            printf '%s\n\n' '## Changes from the orders baseline'
+            if [[ -n "$ADDED" ]]; then
+              printf '%s\n' '| Added | Removed | Modified | Unchanged |' '| ---: | ---: | ---: | ---: |'
+              printf '| %s | %s | %s | %s |\n\n' "$ADDED" "$REMOVED" "$MODIFIED" "$UNCHANGED"
+            else
+              printf '%s\n\n' 'CSV Compare did not return counts. See the workflow steps for details.'
+            fi
+
+            printf '%s\n\n' '## Projected orders-to-shipments join'
+            if [[ -n "$POLICY_PASSED" ]]; then
+              printf '%s\n' '| Inner | Left | Right | Full outer |' '| ---: | ---: | ---: | ---: |'
+              printf '| %s | %s | %s | %s |\n\n' "$INNER_ROWS" "$LEFT_ROWS" "$RIGHT_ROWS" "$FULL_ROWS"
+              printf -- '- Many-to-many keys: %s\n' "$MANY_TO_MANY_KEYS"
+              printf -- '- Unmatched order rows: %s\n' "$LEFT_UNMATCHED"
+              printf -- '- Unmatched shipment rows: %s\n' "$RIGHT_UNMATCHED"
+              if [[ "$POLICY_PASSED" == 'true' ]]; then
+                printf '%s\n' '- Policy: passed'
+              else
+                printf '%s\n' '- Policy: failed. See the join audit step for details.'
+              fi
+            else
+              printf '%s\n' 'CSV Join Audit did not return counts. See the workflow steps for details.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
