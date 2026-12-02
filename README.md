@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-Review CSV changes in pull requests and check that joining orders with shipments preserves the expected number of rows. The template runs two DataKit checks on GitHub Actions and includes synthetic data you can try immediately.
+Review CSV changes in pull requests and check the projected order-to-shipment join before merging. The template runs two DataKit checks on GitHub Actions and includes synthetic data you can try immediately.
 
 [Use this template](https://github.com/YHQT-code/csv-review-starter/generate) · [Workflow](.github/workflows/review-csv.yml)
 
